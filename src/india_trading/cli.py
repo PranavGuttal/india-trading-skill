@@ -37,16 +37,21 @@ from .risk.costs import estimate_charges
 from .risk.manager import KillSwitch, RiskManager
 from .simulation.replay import format_replay, run_replay
 from .simulation.timemachine import format_result, simulate
-from .strategies import SIGNAL_STRATEGIES, get as get_strategy, ma_trend
+from .strategies import SIGNAL_STRATEGIES, for_settings as strategy_for, get as get_strategy, ma_trend
+from .brokers.presets import BROKERS, PRESETS
+from .horizons import HORIZON_NAMES, HORIZONS, INTRADAY_LAST_ENTRY, INTRADAY_SQUARE_OFF
 from .paths import PLUGIN_ROOT, config_file
 from .workflows.autopilot import AutoPilot, format_tick
 from .workflows.supervisor import Step, Supervisor
 
-PAPER_BANNER = "[PAPER MODE — simulated only, nothing is sent to Groww]"
+PAPER_BANNER = "[PAPER MODE — simulated only, nothing is sent to your broker]"
 
 
 def _ctx(args):
     s = load_settings(args.config)
+    changes = {k: getattr(args, k) for k in ("broker", "horizon") if getattr(args, k, None)}
+    if changes:
+        s = s.with_changes(**changes)
     if getattr(args, "strategy", None):
         get_strategy(args.strategy)                        # unknown name -> KeyError, reported by main()
         s = s.model_copy(update={"strategy": args.strategy})
@@ -160,7 +165,7 @@ def cmd_scan(args):
         if not rep.ok:
             print(f"{f.stem:14} INVALID {'; '.join(rep.errors)}")
             continue
-        p = get_strategy(s.strategy).evaluate(df, f.stem, src)
+        p = strategy_for(s).evaluate(df, f.stem, src)
         print(f"{f.stem:14} {p.decision:8} {('; '.join(p.reasons))[:110]}")
     return 0
 
@@ -176,7 +181,7 @@ def cmd_backtest(args):
     nifty = _index(s, "NIFTY50", required=False) if s.regime_gate == "index" else None
     if s.regime_gate == "index" and nifty is None:
         print("NOTE: market gate is off for this backtest: no Nifty 50 data (run `data-fetch --indices`).")
-    res = run_backtest(df, args.symbol.upper(), s, get_strategy(s.strategy), src, regime_index=nifty)
+    res = run_backtest(df, args.symbol.upper(), s, strategy_for(s), src, regime_index=nifty)
     if nifty is not None:
         print("Market gate ON: no new entries while Nifty 50 was below its 200-day average.")
     print(format_report(res))
@@ -405,7 +410,7 @@ def cmd_timemachine(args):
         if any(v is not None for v in levels):
             print("Give all of --entry, --stop and --target, or none (then the strategy's plan is used).")
             return 2
-        p = get_strategy(s.strategy).evaluate(df, sym, src)
+        p = strategy_for(s).evaluate(df, sym, src)
         if p.decision != "TRADE":
             print(f"{sym}: strategy says NO_TRADE as of {p.as_of:%Y-%m-%d} ({'; '.join(p.reasons)[:160]}).")
             print("Nothing to simulate. To test your own plan pass --entry --stop --target.")
@@ -535,20 +540,21 @@ def cmd_data_import(args):
 def cmd_live(args):
     s, cal, journal = _ctx(args)
     desk = LiveDesk(s, journal, cal, args.data_dir or s.data_dir)
-    print("[LIVE DESK — real-money path; nothing is sent from here. Orders go through the Groww connector, "
-          "checked by the guard hook.]")
+    print(f"[LIVE DESK — real-money path; nothing is sent from here. Orders go through your {s.broker_label} "
+          "connector (checked by the guard hook) or you place them yourself in the app.]")
     if args.lcmd == "status":
         tools = load_tools()
         print(json.dumps({"live_switches_on": s.live_requested, "trading_mode": s.trading_mode,
                           "live_trading_enabled": s.live_trading_enabled,
                           "kill_switch": KillSwitch(s.state_path("KILL_SWITCH")).engaged,
                           "budget_inr": s.max_experimental_allocation_inr,
-                          "groww_read_only_tools": sorted(tools["read_only"]),
-                          "groww_order_tools": sorted(tools["order_tools"]),
+                          "broker": s.broker, "horizon": s.horizon, "product": s.product,
+                          "broker_read_only_tools": sorted(tools["read_only"]),
+                          "broker_order_tools": sorted(tools["order_tools"]),
                           "ledger_positions": desk.ledger.positions()}, indent=2, default=str))
         rt = runtime_check()
         print(("CLAUDE SEND PATH: AVAILABLE (Claude Code + guard hook: " + rt.hook_source + ")") if rt.ok else
-              "CLAUDE SEND PATH: UNAVAILABLE — approve with --send-via app and place orders yourself in Groww")
+              f"CLAUDE SEND PATH: UNAVAILABLE — approve with --send-via app and place orders yourself in {s.broker_label}")
         for why in rt.problems:
             print("  -", why)
         print(format_graduation(graduation_for(s, journal)))
@@ -587,17 +593,17 @@ def cmd_live(args):
                     print("REFUSED: Claude cannot send this order safely from here:")
                     for why in rt.problems:
                         print("  -", why)
-                    print("Approve with --send-via app and place it yourself in the Groww app instead.")
+                    print(f"Approve with --send-via app and place it yourself in the {s.broker_label} app instead.")
                     return 2
             t = desk.ledger.approve(args.intent_id, reply, datetime.now(IST), via=args.send_via)
             journal.record("APPROVED", "live", f"reply: {reply[:60]} (send via {args.send_via})",
                            symbol=t["symbol"], intent_id=t["intent_id"])
             head = f"APPROVED {t['side']} {t['qty']} {t['symbol']} @ ₹{t['limit_price']} LIMIT"
             if args.send_via == "claude":
-                print(f"{head} for {s.live_approval_ttl_seconds}s. Send exactly this order through the Groww "
-                      "order tool; the guard hook will ask the user to confirm it.")
+                print(f"{head} for {s.live_approval_ttl_seconds}s. Send exactly this order through the "
+                      f"{s.broker_label} order tool; the guard hook will ask the user to confirm it.")
             else:
-                print(f"{head}. YOU place exactly this order in the Groww app now (LIMIT, not market). The guard "
+                print(f"{head}. YOU place exactly this order in the {s.broker_label} app now (LIMIT, not market). The guard "
                       f"will not let Claude send it. Then: live record {t['intent_id']} --status ... "
                       "--order-id ... --filled-qty ... --avg-price ...")
             return 0
@@ -606,7 +612,7 @@ def cmd_live(args):
                                    args.note or "")
             journal.record("FILL" if t["filled_qty"] else "ORDER_STATUS", "live",
                            f"{t['status']} {t['side']} {t['filled_qty']}/{t['qty']} {t['symbol']} @ {t['avg_price']} "
-                           f"(Groww order {t['broker_order_id']})", symbol=t["symbol"], intent_id=t["intent_id"])
+                           f"({s.broker_label} order {t['broker_order_id']})", symbol=t["symbol"], intent_id=t["intent_id"])
             print(f"recorded {t['status']} for {t['intent_id']}")
             return 0
     except LedgerError as e:
@@ -732,6 +738,44 @@ def _symbols_arg(args) -> list[str] | None:
     return None
 
 
+def cmd_profile(args):
+    """Your broker, holding style and what they change; `profile set` saves them."""
+    s, _, journal = _ctx(args)
+    if args.action == "set":
+        changes = {k: v for k, v in (("broker", args.set_broker), ("horizon", args.set_horizon)) if v}
+        if not changes:
+            print("Give --to-broker and/or --to-horizon, e.g. `profile set --to-broker zerodha --to-horizon swing`.")
+            return 2
+        for env_key in ("BROKER", "HORIZON"):
+            if env_key.lower() in changes and env_key in os.environ:
+                print(f"{env_key} is set in the environment and overrides the settings file; change it there.")
+                return 2
+        s = s.with_changes(**changes)                       # validates before anything is written
+        cfg = Path(args.config)
+        for k, v in changes.items():
+            _set_yaml_key(cfg, k, v)
+        if "horizon" in changes and cfg.exists() and re.search(r"^product:[ \t]*\S", cfg.read_text(encoding="utf-8"), re.M):
+            _set_yaml_key(cfg, "product", "")               # product now follows the horizon
+        print(f"Saved in {args.config}: " + ", ".join(f"{k}: {v}" for k, v in changes.items()))
+    c, h = s.charges, s.horizon_info
+    from .risk.costs import roundtrip_costs
+    print(f"BROKER   {s.broker_label} ({s.broker}) — charges from {c.source}, copied {c.as_of}")
+    for value in (5_000, 25_000):
+        print(f"  round trip on ₹{value:,}: delivery ₹{roundtrip_costs(value, value, 'delivery', c):,.2f} | "
+              f"intraday ₹{roundtrip_costs(value, value, 'intraday', c):,.2f}")
+    print(f"HORIZON  {h.label} — product {s.product}, longest hold {h.max_hold_days} trading day(s), "
+          f"strategy {s.strategy}")
+    print(f"  {h.note}")
+    if s.product == "intraday":
+        print(f"  no new entries after {INTRADAY_LAST_ENTRY:%H:%M} IST; positions closed from "
+              f"{INTRADAY_SQUARE_OFF:%H:%M} IST (broker auto square-off fee: ₹{c.auto_square_off_inr:g} + GST)")
+    print("Brokers: " + ", ".join(f"{k} ({v['label']})" for k, v in PRESETS.items()))
+    print("Horizons: " + "; ".join(f"{k}: {v.label}, max {v.max_hold_days}d" for k, v in HORIZONS.items()))
+    print("Change for one command with --broker/--horizon, or save with "
+          "`profile set --to-broker zerodha --to-horizon swing`.")
+    return 0
+
+
 def cmd_strategies(args):
     from .workflows.allocation import ALLOCATION_STRATEGIES
     s, _, _ = _ctx(args)
@@ -771,7 +815,7 @@ def cmd_lab(args):
                     product=s.product, charges=s.charges)
     rows, verdicts = run_lab(frames, nifty, etf, names, cfg, split)
     hdr = (f"STRATEGY LAB — {len(frames)} stocks, {start} → {end}, split {split}, study capital ₹{args.capital:,.0f} "
-           f"(PAPER research), max {args.max_positions} positions, Groww charges + {s.slippage_bps:g} bps slippage")
+           f"(PAPER research), max {args.max_positions} positions, {s.broker_label} charges + {s.slippage_bps:g} bps slippage")
     print(format_lab(rows, verdicts, hdr))
     return 0
 
@@ -834,7 +878,7 @@ def cmd_size(args):
     risk = args.risk if args.risk is not None else s.max_risk_per_trade_inr
     budget = args.budget if args.budget is not None else min(s.max_single_order_value_inr, s.max_experimental_allocation_inr)
     z = size(args.entry, args.stop, risk, budget, s, args.target)
-    print(f"POSITION SIZE (long, whole shares, Groww {s.product} charges) entry ₹{args.entry:,.2f} stop ₹{args.stop:,.2f}")
+    print(f"POSITION SIZE (long, whole shares, {s.broker_label} {s.product} charges) entry ₹{args.entry:,.2f} stop ₹{args.stop:,.2f}")
     print(f"  risk limit ₹{risk:,.2f} | budget ₹{budget:,.2f} → {z.qty} shares = ₹{z.value:,.2f} (limited by {z.limited_by})")
     print(f"  loss at stop incl. charges ₹{z.loss_at_stop:,.2f} | buy charges ₹{z.buy_costs:.2f} | round trip ≈ ₹{z.roundtrip_costs:.2f}")
     for n in z.notes:
@@ -846,7 +890,7 @@ def cmd_plan(args):
     from .analysis.planner import format_plan, plan
     s, cal, _ = _ctx(args)
     sym = args.symbol.upper()
-    strat = get_strategy(s.strategy)
+    strat = strategy_for(s)
     df, rep, src = load_csv(_data_path(s, args, sym), sym, cal)
     if not rep.ok:
         print("INVALID DATA:", rep.errors)
@@ -880,7 +924,7 @@ def cmd_exit_plan(args):
     from .indicators.core import add_indicators
     s, cal, _ = _ctx(args)
     b = _broker(s)
-    strat = get_strategy(s.strategy)
+    strat = strategy_for(s)
     pos = b.get_positions()
     print(PAPER_BANNER)
     if not pos:
@@ -912,7 +956,7 @@ def cmd_portfolio(args):
         holdings = [Holding(p.symbol, p.qty, p.avg_price, p.stop) for p in _broker(s).get_positions()]
         source = "paper account"
     if not holdings:
-        print(f"No holdings in the {source}. Pass --holdings FILE (CSV/JSON exported or read from Groww).")
+        print(f"No holdings in the {source}. Pass --holdings FILE (CSV/JSON exported or read from your broker).")
         return 1
     syms = [h.symbol for h in holdings]
     base = Path(args.data_dir or s.data_dir)
@@ -1020,7 +1064,8 @@ def cmd_daily(args):
         with contextlib.redirect_stdout(buf):
             try:
                 main(["--config", args.config] + argv
-                     + (["--strategy", args.strategy] if args.strategy and argv[0] in ("autopilot", "exit-plan") else []))
+                     + (["--strategy", args.strategy] if args.strategy and argv[0] in ("autopilot", "exit-plan") else [])
+                     + [f for k in ("broker", "horizon") if getattr(args, k, None) for f in (f"--{k}", getattr(args, k))])
             except Exception as e:                 # one failed step does not stop the routine
                 print(f"step failed: {type(e).__name__}: {e}")
         out += [f"\n## {title}", "```", buf.getvalue().rstrip(), "```"]
@@ -1053,6 +1098,8 @@ def cmd_doctor(args):
     (ok if Path(args.config).exists() else todo).append(
         f"settings {args.config}" if Path(args.config).exists() else
         f"no {args.config}: built-in safe defaults in use (copy config/settings.example.yaml to customise)")
+    ok.append(f"broker {s.broker_label} (charges {s.charges.source}, as of {s.charges.as_of}) | horizon "
+              f"{s.horizon_info.label}, {s.product}")
     ok.append(f"strategy {s.strategy} | budget ₹{s.max_experimental_allocation_inr:g} | risk/trade ₹{s.max_risk_per_trade_inr:g} "
               f"| capital floor {s.capital_floor_pct:g}% (₹{s.capital_floor:g}) | mode {s.trading_mode}")
     data = Path(s.data_dir)
@@ -1071,8 +1118,9 @@ def cmd_doctor(args):
         f"NSE holidays for {year} missing: fill config/nse_holidays.yaml from the official NSE circular")
     tools = load_tools()
     (ok if tools["read_only"] or tools["order_tools"] else todo).append(
-        f"Groww tools classified: {len(tools['read_only'])} read-only, {len(tools['order_tools'])} order" if tools["read_only"] or tools["order_tools"]
-        else "Groww tools not classified yet: connect Groww, list its tools, fill config/groww_tools.yaml (orders stay denied until then)")
+        f"broker tools classified: {len(tools['read_only'])} read-only, {len(tools['order_tools'])} order" if tools["read_only"] or tools["order_tools"]
+        else f"{s.broker_label} tools not classified yet: connect its MCP connector, list its tools, fill config/broker_tools.yaml "
+             "(orders stay denied until then; placing orders yourself in the app works without it)")
     hook = Path(".claude/settings.json")
     plugin_hook = PLUGIN_ROOT / "hooks" / "hooks.json"
     ok.append("guard hook: " + ", ".join(x for x, y in (("project .claude/settings.json", hook.exists()),
@@ -1112,8 +1160,8 @@ def build_parser() -> argparse.ArgumentParser:
                         ("close", cmd_paper_close, "close a paper position at a price")]:
         q = psub.add_parser(name, help=h)
         q.add_argument("symbol"); q.add_argument("--data-dir")
-        q.add_argument("--price", type=float, help="current price you read (e.g. from Groww); omit for REPLAY of last close")
-        q.add_argument("--price-source", default="user-entered", help="where --price came from, e.g. groww-mcp")
+        q.add_argument("--price", type=float, help="current price you read (e.g. from your broker app); omit for REPLAY of last close")
+        q.add_argument("--price-source", default="user-entered", help="where --price came from, e.g. kite-mcp, groww-mcp, broker-app")
         q.add_argument("--as-of", help="historical replay: use only bars up to this date (YYYY-MM-DD)")
         q.add_argument("--strategy", help=strategy_help)
         if name == "start":
@@ -1146,7 +1194,7 @@ def build_parser() -> argparse.ArgumentParser:
     p = sub.add_parser("autopilot", help="one unattended PAPER tick: manage exits, then auto-approved paper entries")
     p.add_argument("--data-dir"); p.add_argument("--strategy", help=strategy_help)
     p.add_argument("--prices", help="current prices, e.g. INFY=1520.5,TCS=3901 (omit for a replay tick at the last close)")
-    p.add_argument("--price-source", default="user-entered", help="where --prices came from, e.g. groww-mcp")
+    p.add_argument("--price-source", default="user-entered", help="where --prices came from, e.g. kite-mcp, groww-mcp, broker-app")
     p.set_defaults(fn=cmd_autopilot)
     p = sub.add_parser("replay", help="run the paper autopilot day by day over past data (separate state)")
     p.add_argument("--data-dir"); p.add_argument("--strategy", help=strategy_help); p.add_argument("--start"); p.add_argument("--end")
@@ -1157,13 +1205,13 @@ def build_parser() -> argparse.ArgumentParser:
     p = sub.add_parser("breadth", help="watchlist breadth and regime (not NSE-wide)")
     p.add_argument("--data-dir"); p.add_argument("--as-of"); p.set_defaults(fn=cmd_breadth)
     sub.add_parser("review", help="performance review of closed paper trades + journal").set_defaults(fn=cmd_review)
-    p = sub.add_parser("costs", help="Groww charge breakdown and break-even for a trade size")
+    p = sub.add_parser("costs", help="charge breakdown (your broker's schedule) and break-even for a trade size")
     p.add_argument("price", type=float); p.add_argument("--qty", type=int, default=1)
     p.add_argument("--product", choices=["delivery", "intraday"], default="delivery")
     p.add_argument("--stop", type=float); p.add_argument("--target", type=float); p.set_defaults(fn=cmd_costs)
     p = sub.add_parser("data-import", help="normalise an exported daily-candle CSV into data/real/SYMBOL.csv")
     p.add_argument("file"); p.add_argument("symbol")
-    p.add_argument("--source", required=True, help="where the file came from, e.g. nse-historical, groww-mcp")
+    p.add_argument("--source", required=True, help="where the file came from, e.g. nse-historical, kite-mcp")
     p.add_argument("--out", default="data/real"); p.add_argument("--series", default="EQ")
     p.set_defaults(fn=cmd_data_import)
     p = sub.add_parser("data-fetch", help="download real NSE daily candles (Yahoo Finance, unofficial) into data/real/")
@@ -1175,15 +1223,15 @@ def build_parser() -> argparse.ArgumentParser:
     p.set_defaults(fn=cmd_data_fetch)
     live = sub.add_parser("live", help="REAL-MONEY desk (locked until graduation + live switches); never sends orders itself")
     lsub = live.add_subparsers(dest="lcmd", required=True)
-    q = lsub.add_parser("status", help="switches, graduation test, classified Groww tools, live positions")
+    q = lsub.add_parser("status", help="switches, graduation test, classified broker tools, live positions")
     q.add_argument("--data-dir"); q.set_defaults(fn=cmd_live)
     q = lsub.add_parser("tickets", help="live tickets and their states"); q.add_argument("--limit", type=int, default=30)
     q.add_argument("--data-dir"); q.set_defaults(fn=cmd_live)
     q = lsub.add_parser("prepare", help="analyse + risk-check + write a live BUY ticket (needs graduation)")
     q.add_argument("symbol"); q.add_argument("--price", type=float, required=True)
     q.add_argument("--strategy", help=strategy_help)
-    q.add_argument("--price-source", required=True, help="e.g. groww-mcp (read just now)")
-    q.add_argument("--cash", type=float, help="available cash read from Groww just now (required to pass)")
+    q.add_argument("--price-source", required=True, help="e.g. kite-mcp, groww-mcp, broker-app (read just now)")
+    q.add_argument("--cash", type=float, help="available cash read from your broker just now (required to pass)")
     q.add_argument("--data-dir"); q.set_defaults(fn=cmd_live)
     q = lsub.add_parser("exit", help="write a live SELL ticket for a live-ledger position")
     q.add_argument("symbol"); q.add_argument("--price", type=float, required=True)
@@ -1192,10 +1240,10 @@ def build_parser() -> argparse.ArgumentParser:
     q = lsub.add_parser("approve", help="explicit per-order yes for one PREPARED ticket")
     q.add_argument("intent_id"); q.add_argument("--reply", help="only the user's own words for THIS ticket")
     q.add_argument("--send-via", required=True, choices=["claude", "app"],
-                   help="claude: Claude sends it via the Groww tool (Claude Code + guard hook only); "
-                        "app: you place it yourself in the Groww app")
+                   help="claude: Claude sends it via the broker's MCP tool (Claude Code + guard hook only); "
+                        "app: you place it yourself in your broker's app")
     q.add_argument("--data-dir"); q.set_defaults(fn=cmd_live)
-    q = lsub.add_parser("record", help="record the Groww result of a SENT or app-placed ticket")
+    q = lsub.add_parser("record", help="record the broker's result of a SENT or app-placed ticket")
     q.add_argument("intent_id"); q.add_argument("--status", required=True,
                                                 choices=["FILLED", "PARTIALLY_FILLED", "REJECTED", "CANCELLED", "UNKNOWN"])
     q.add_argument("--order-id"); q.add_argument("--filled-qty", type=int, default=0)
@@ -1204,6 +1252,12 @@ def build_parser() -> argparse.ArgumentParser:
 
     # ---- v0.3 research commands
     sub.add_parser("strategies", help="list signal and allocation strategies with their rules").set_defaults(fn=cmd_strategies)
+    p = sub.add_parser("profile", help="your broker and holding style (charges, product, hold limit, strategy); "
+                                       "`profile set` saves them")
+    p.add_argument("action", nargs="?", choices=["show", "set"], default="show")
+    p.add_argument("--to-broker", dest="set_broker", choices=BROKERS)
+    p.add_argument("--to-horizon", dest="set_horizon", choices=HORIZON_NAMES)
+    p.set_defaults(fn=cmd_profile)
     p = sub.add_parser("lab", help="portfolio strategy lab vs Nifty and buy & hold, earlier/later halves (PAPER research)")
     p.add_argument("--strategies", help="comma list (default: all)"); p.add_argument("--data-dir")
     p.add_argument("--symbols", help="comma list (default: every CSV in the data dir)"); p.add_argument("--universe")
@@ -1238,7 +1292,7 @@ def build_parser() -> argparse.ArgumentParser:
     p = sub.add_parser("exit-plan", help="open paper positions: trailing stop, close rule, time exit, R now")
     p.add_argument("--strategy", help=strategy_help); p.add_argument("--data-dir"); p.set_defaults(fn=cmd_exit_plan)
     p = sub.add_parser("portfolio", help="holdings review: weights, sectors, correlation, review triggers (no selling)")
-    p.add_argument("--holdings", help="CSV/JSON of symbol,qty,avg_price (e.g. read from Groww); default: paper account")
+    p.add_argument("--holdings", help="CSV/JSON of symbol,qty,avg_price (e.g. exported from your broker); default: paper account")
     p.add_argument("--prices", help="current prices SYM=PX,..."); p.add_argument("--price-source", default="user-entered")
     p.add_argument("--data-dir"); p.set_defaults(fn=cmd_portfolio)
     p = sub.add_parser("alerts", help="check price/setup alert rules and paper-position alerts (no orders)")
@@ -1261,7 +1315,19 @@ def build_parser() -> argparse.ArgumentParser:
     p = sub.add_parser("universe-fetch", help="download official NSE index lists (NIFTY50/100/200/500, MIDCAP150, ...)")
     p.add_argument("names", nargs="*", help="e.g. NIFTY500 NIFTY50 (default NIFTY500)")
     p.set_defaults(fn=cmd_universe_fetch)
+    _add_profile_flags(sub)
     return ap
+
+
+def _add_profile_flags(subparsers) -> None:
+    """--broker / --horizon on every command (and on nested ones such as `live prepare`)."""
+    for sp in subparsers.choices.values():
+        sp.add_argument("--broker", choices=BROKERS, help="broker charges to use for this command (default: settings)")
+        sp.add_argument("--horizon", choices=HORIZON_NAMES,
+                        help="holding style for this command: intraday | swing | positional | long_term")
+        for action in sp._actions:
+            if isinstance(action, argparse._SubParsersAction):
+                _add_profile_flags(action)
 
 
 def main(argv=None) -> int:

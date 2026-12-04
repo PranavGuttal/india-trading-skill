@@ -24,7 +24,7 @@ from ..models import Quote, RiskDecision, TradeProposal
 from ..risk.manager import RiskManager
 from ..analysis.market_gate import market_ok
 from ..paths import config_file
-from ..strategies import get as get_strategy
+from ..strategies import for_settings as strategy_for
 
 
 class Step(str, Enum):
@@ -63,7 +63,7 @@ class Supervisor:
         self.broker = broker
         self.journal = journal
         self.calendar = calendar or NSECalendar.from_yaml(config_file("nse_holidays.yaml"))
-        self.strategy = strategy or get_strategy(settings.strategy).evaluate
+        self.strategy = strategy or strategy_for(settings).evaluate
         self.risk = RiskManager(settings)
         self.exec = ExecutionAgent(settings, broker, journal)
         # symbol -> (df, validation report, source, indicators) loaded once by a replay.

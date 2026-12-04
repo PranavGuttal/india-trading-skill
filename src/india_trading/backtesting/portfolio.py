@@ -4,7 +4,7 @@ Same honesty rules as the single-stock backtester:
 - decisions on the close of day t use rows <= t; orders fill at the NEXT
   open plus slippage; a gap through the stop fills at the open;
 - inside a bar the stop is checked before the target;
-- every buy and sell pays Groww charges from risk/costs.py (incl. DP charge);
+- every buy and sell pays the chosen broker's charges from risk/costs.py (incl. DP charge);
 - benchmarks over the same window: Nifty 50 (price index, no costs) and an
   equal-weight buy & hold of the same universe (charges paid once).
 

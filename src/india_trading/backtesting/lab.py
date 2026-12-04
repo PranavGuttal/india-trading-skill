@@ -99,7 +99,7 @@ def format_lab(rows: list[LabRow], verdicts: dict[str, str], header: str) -> str
         lines.append(f"  {'':28}" + "".join(f"{h:>10}" for _, h in COLS))
         for r in (x for x in rows if x.period == period):
             lines.append(f"  {r.name:28}" + "".join(f"{str(r.metrics.get(k)):>10}" for k, _ in COLS))
-    lines.append("\n  VERDICTS (vs buy & hold of the same stocks; etf_trend vs holding NIFTYBEES; after Groww charges):")
+    lines.append("\n  VERDICTS (vs buy & hold of the same stocks; etf_trend vs holding NIFTYBEES; after the chosen broker's charges):")
     lines += [f"   {k:22} {v}" for k, v in verdicts.items()]
     lines.append("  Universe = today's large caps (survivorship bias flatters every long-only line). "
                  "Prices exclude dividends. Past results do not predict future results.")

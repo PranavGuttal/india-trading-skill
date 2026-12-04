@@ -17,7 +17,7 @@ python "${CLAUDE_PLUGIN_ROOT}/scripts/india.py" allocate
 python "${CLAUDE_PLUGIN_ROOT}/scripts/india.py" allocate --strategy-name trend_filtered_core --universe large_caps_20 --data-dir data/real
 python "${CLAUDE_PLUGIN_ROOT}/scripts/india.py" allocate --strategy-name momentum_rotation --universe large_caps_20 --data-dir data/real
 python "${CLAUDE_PLUGIN_ROOT}/scripts/india.py" allocate --paper
-python "${CLAUDE_PLUGIN_ROOT}/scripts/india.py" allocate --paper --force --prices NIFTYBEES=262.9 --price-source groww-mcp
+python "${CLAUDE_PLUGIN_ROOT}/scripts/india.py" allocate --paper --force --prices NIFTYBEES=262.9 --price-source broker-app
 ```
 
 Needs `data-fetch --indices --etf` (and stocks for the basket/rotation).
@@ -36,5 +36,5 @@ Needs `data-fetch --indices --etf` (and stocks for the basket/rotation).
   incl. charges and the per-order cap. It never places real orders.
 - Rebalancing happens on the last trading day of the month; `--force` only
   for testing. Real money: the user can follow the monthly signal in the
-  Groww app themselves; this skill does not send orders.
+  broker's app themselves; this skill does not send orders.
 - Cash earns nothing in the simulation. Not advice.

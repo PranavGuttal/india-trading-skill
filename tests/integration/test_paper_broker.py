@@ -27,7 +27,7 @@ def test_fill_cash_and_position_accounting(tmp_path, big_settings):
     b, _ = broker(tmp_path, big_settings)
     o = b.place_order(intent())
     assert o.status == OrderStatus.FILLED and o.mode == "paper"
-    assert "NOT a real Groww execution" in o.message
+    assert "NOT a real broker execution" in o.message
     pos = b.get_positions()
     assert pos[0].qty == 10
     assert b.cash() < 20000 - 10 * 100   # charges deducted

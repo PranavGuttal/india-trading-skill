@@ -13,7 +13,7 @@ description: >-
 
 ```bash
 python "${CLAUDE_PLUGIN_ROOT}/scripts/india.py" alerts --data-dir data/real
-python "${CLAUDE_PLUGIN_ROOT}/scripts/india.py" alerts --file config/alerts.yaml --data-dir data/real --prices INFY=1520.5 --price-source groww-mcp
+python "${CLAUDE_PLUGIN_ROOT}/scripts/india.py" alerts --file config/alerts.yaml --data-dir data/real --prices INFY=1520.5 --price-source kite-mcp
 ```
 
 Rules live in `config/alerts.yaml` in the project (copy
@@ -25,7 +25,7 @@ sma150, sma200), `note`. Add a rule for the user by editing that file.
 ## Scheduling (only if the user asks)
 
 Use `/loop` (e.g. every 30 minutes, 09:15-15:30 IST, Mon-Fri) repeating:
-read current prices with a read-only Groww tool → run `alerts --prices ...`
+read current prices with the broker connector's read-only quote tool → run `alerts --prices ...`
 → report only new triggers. Without live prices alerts use the last close,
 so say "as of the last close". Claude and the computer must be running.
 

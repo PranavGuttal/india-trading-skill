@@ -2,7 +2,7 @@
 
 Adapted from tradermonty position-sizer / breakout-trade-planner and
 day-trader-skill trader-budget / trader-exit, for NSE delivery trades with
-Groww charges and whole shares only.
+Your broker's charges (settings: broker) and whole shares only.
 
 size()       whole-share quantity for a ₹ risk and a ₹ budget, with the loss
              at the stop INCLUDING round-trip charges (what you really lose).

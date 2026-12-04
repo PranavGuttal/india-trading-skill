@@ -145,7 +145,7 @@ def format_result(r: TimeMachineResult) -> str:
         f"Plan: BUY {r.qty} @ ₹{r.entry:.2f}  stop ₹{r.stop:.2f}  target ₹{r.target:.2f} ({r.r_target:.2f}R)  max hold {r.max_hold_days}d",
         f"{r.paths:,} simulated paths:",
         f"  target first {r.p_target:.1%} | stop {r.p_stop:.1%} | gap through stop {r.p_gap_stop:.1%} | time exit {r.p_time:.1%}",
-        f"  average result {r.avg_r:+.2f}R before charges | average net ₹{r.avg_net_inr:+.2f} after Groww charges for {r.qty} share(s)",
+        f"  average result {r.avg_r:+.2f}R before charges | average net ₹{r.avg_net_inr:+.2f} after the broker's charges for {r.qty} share(s)",
         f"  profitable after charges: {r.p_green_net:.1%} of paths",
         f"  exit price percentiles: " + "  ".join(f"{k} ₹{v}" for k, v in r.exit_pcts.items()),
         "VERDICT: " + r.verdict(),

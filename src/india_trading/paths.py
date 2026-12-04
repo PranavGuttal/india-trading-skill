@@ -2,7 +2,7 @@
 
 Project files (settings, data, state, your own config) are relative to the
 current folder: the project Claude Code is working in. Reference files that
-ship with the plugin (holiday list, sector map, Groww tool classification)
+ship with the plugin (holiday list, sector map, broker tool classification)
 are read from the project's config/ first and fall back to the copies
 bundled with the plugin, so a fresh project works without copying them.
 """

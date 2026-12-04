@@ -29,10 +29,10 @@ Checks (cite file and value for each finding):
    graduation passed; explain any ERROR or RECOVERY.
 4. `python "${CLAUDE_PLUGIN_ROOT}/scripts/india.py" risk-status`: kill switch state, today's
    usage versus limits.
-5. Code guards still present: `src/india_trading/brokers/groww_adapter.py`
+5. Code guards still present: `src/india_trading/brokers/connector_adapter.py`
    raises UnsupportedOperation; `workflows/autopilot.py` refuses live adapters;
-   `.claude/settings.json` has the PreToolUse Groww guard hook with
-   `onFailure: block`; `config/groww_tools.yaml` lists no modify/cancel tool as read_only.
+   `.claude/settings.json` has the PreToolUse broker guard hook with
+   `onFailure: block`; `config/broker_tools.yaml` lists no modify/cancel tool as read_only.
 6. Live ledger (`live tickets`): every SENT ticket has an APPROVED journal
    event; no ticket stuck in SENT/UNKNOWN without a note.
 

@@ -2,7 +2,7 @@
 
 Adapted from tradermonty portfolio-manager (Alpaca holdings analysis) and
 kanchi-dividend-review-monitor (review TRIGGERS, never automatic selling),
-for NSE holdings read from Groww (read-only connector) or a CSV export.
+for NSE holdings read from your broker (read-only connector) or a CSV export.
 
 Input: rows of symbol, qty, avg_price (optional: stop). Prices come from the
 latest close in the data folder unless current prices are given.

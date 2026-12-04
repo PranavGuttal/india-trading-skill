@@ -15,6 +15,8 @@ from typing import Iterable, Optional
 import numpy as np
 
 from ..config import Settings
+from ..horizons import INTRADAY_LAST_ENTRY
+from ..market_data.calendar import IST
 from ..models import OrderIntent, Quote, RiskDecision, Side, TradeProposal
 from .costs import estimate_charges, roundtrip_costs
 
@@ -146,6 +148,9 @@ class RiskManager:
             ok, note = market if market is not None else (None, "market gate: Nifty 50 trend not supplied")
             if ok is not True:
                 block.append(note)
+        if s.product == "intraday" and now.astimezone(IST).time() > INTRADAY_LAST_ENTRY:
+            block.append(f"too late for a new intraday entry (after {INTRADAY_LAST_ENTRY:%H:%M} IST); "
+                         "it could not be closed in time")
         if session_open is False:
             block.append("market session is closed")
         elif session_open is None:

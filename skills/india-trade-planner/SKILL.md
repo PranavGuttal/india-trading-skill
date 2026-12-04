@@ -2,7 +2,7 @@
 name: india-trade-planner
 description: >-
   Plan an NSE delivery trade before taking it: whole-share position size
-  for a rupee risk and budget with Groww charges included in the loss,
+  for a rupee risk and budget with your broker's charges included in the loss,
   entry/stop, 1R-3R targets, break-even after charges, the strategy's exit
   rules (trailing stop, close rules, time stop), optional Monte-Carlo odds;
   and manage open paper positions' exits. Use when the user asks "how many
@@ -18,6 +18,13 @@ python "${CLAUDE_PLUGIN_ROOT}/scripts/india.py" plan INFY --data-dir data/real -
 python "${CLAUDE_PLUGIN_ROOT}/scripts/india.py" plan INFY --data-dir data/real --entry 1500 --stop 1450 --target 1650 --risk 300 --budget 15000
 python "${CLAUDE_PLUGIN_ROOT}/scripts/india.py" exit-plan --data-dir data/real
 ```
+
+## Holding style
+
+`plan` and `exit-plan` follow the user's `horizon` (`profile`): intraday uses
+intraday charges and must be closed the same day; swing / positional /
+long-term cap the hold at 20 / 120 / 500 trading days. Add `--horizon swing`
+etc. to plan one trade differently, and `--broker` to compare charges.
 
 ## Rules
 

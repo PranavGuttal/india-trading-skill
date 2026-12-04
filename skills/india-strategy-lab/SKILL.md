@@ -2,7 +2,7 @@
 name: india-strategy-lab
 description: >-
   Test and compare trading strategies on real NSE data like a sceptical
-  quant: a portfolio-level lab (many stocks, one cash account, Groww charges,
+  quant: a portfolio-level lab (many stocks, one cash account, your broker's charges,
   next-open fills) against Nifty 50 and buy & hold, split into an earlier
   and a later out-of-sample half, plus single-stock backtests and day-by-day
   replays for any strategy. Use when the user asks "which strategy works",

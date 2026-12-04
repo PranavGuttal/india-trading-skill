@@ -1,6 +1,6 @@
 """Live order ledger (state/live.db): tickets, approvals, sends and fills.
 
-Live orders are placed by Claude through the Groww MCP connector, not by this
+Live orders are placed by Claude through your broker's MCP connector, not by this
 process. The ledger is the record the guard hook checks before letting an
 order tool call through: a ticket must be PREPARED by `live prepare`,
 APPROVED by an explicit per-order yes, unexpired, and it can be SENT once.
@@ -26,7 +26,7 @@ CREATE TABLE IF NOT EXISTS tickets (
   reply TEXT, broker_order_id TEXT, filled_qty INTEGER DEFAULT 0, avg_price REAL, note TEXT);
 """
 OPEN_STATES = ("PREPARED", "APPROVED", "APPROVED_APP", "SENT", "UNKNOWN")
-SEND_VIA = ("claude", "app")   # claude: Claude sends via the Groww tool (guard-checked); app: the user places it
+SEND_VIA = ("claude", "app")   # claude: Claude sends via the broker's MCP tool (guard-checked); app: the user places it
 
 
 class LedgerError(RuntimeError):
@@ -70,8 +70,8 @@ class LiveLedger:
             return [dict(r) for r in c.execute("SELECT * FROM tickets ORDER BY created_at DESC LIMIT ?", (limit,))]
 
     def approve(self, intent_id: str, reply: str, now: datetime, via: str = "claude") -> dict:
-        """via='claude': the guard hook may let ONE matching Groww order call through.
-        via='app': the user places the order in the Groww app; the guard never lets
+        """via='claude': the guard hook may let ONE matching broker order call through.
+        via='app': the user places the order in the broker's app; the guard never lets
         Claude send it, and `record` takes the result."""
         if via not in SEND_VIA:
             raise LedgerError(f"send-via must be one of {SEND_VIA}")
@@ -111,7 +111,7 @@ class LiveLedger:
                avg_price: Optional[float], note: str = "") -> dict:
         t = self.get(intent_id)
         if t is None or t["status"] not in ("SENT", "APPROVED_APP", "UNKNOWN", "PARTIALLY_FILLED"):
-            raise LedgerError("only a SENT, APPROVED_APP (placed by you in the Groww app), UNKNOWN or "
+            raise LedgerError("only a SENT, APPROVED_APP (placed by you in your broker app), UNKNOWN or "
                               "PARTIALLY_FILLED ticket can be updated with a broker result")
         if status not in ("FILLED", "PARTIALLY_FILLED", "REJECTED", "CANCELLED", "UNKNOWN"):
             raise LedgerError(f"bad status {status}")
@@ -157,7 +157,7 @@ class LiveLedger:
                 "SELECT * FROM tickets WHERE filled_qty > 0 AND avg_price IS NOT NULL")]
 
     def account_state(self, settings: Settings, trade_date: str, broker_cash: Optional[float]) -> AccountState:
-        """Fails closed (verified=False) without a cash figure read from Groww."""
+        """Fails closed (verified=False) without a cash figure read from your broker."""
         pos = self.positions()
         deployed = sum(p["qty"] * p["avg"] for p in pos.values())
         open_tickets = [t for t in self.tickets(1000) if t["status"] in OPEN_STATES]
@@ -173,7 +173,7 @@ class LiveLedger:
             cash_available=max(0.0, cash), open_positions=len(pos), pending_orders=len(open_tickets),
             equity_at_stops=round(at_stops, 2),
             realised_pnl_today=round(sum(today), 2), trades_today=entries_today,
-            verified=broker_cash is not None, source="live-ledger+groww-cash",
+            verified=broker_cash is not None, source="live-ledger+broker-cash",
             open_symbols=set(pos), pending_intent_ids={t["intent_id"] for t in self.tickets(1000)
                                                        if t["trade_date"] == trade_date},
             **pnl_history_stats(closed, trade_date),

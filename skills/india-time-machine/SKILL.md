@@ -4,7 +4,7 @@ description: >-
   Estimate the odds of ONE planned NSE trade before risking anything: 10,000
   Monte-Carlo paths built from the stock's own past daily bars give the chance
   of hitting the target vs the stop, gap risk, time exits and the average
-  result after Groww charges. Use when the user asks "what are the odds",
+  result after your broker's charges. Use when the user asks "what are the odds",
   "will this trade work", "time machine", "simulate this plan", or gives an
   entry/stop/target to test.
 ---
@@ -24,7 +24,7 @@ open/high/low/close to the previous close. A path draws random past days,
 scales them to the current price, and checks: gap below stop → stop →
 target, stop first when one day touches both (conservative). Paths that hit
 neither exit at the close of the last holding day. Charges for the quantity
-come from the Groww schedule.
+come from your broker's schedule (`profile`).
 
 ## Rules for the answer
 

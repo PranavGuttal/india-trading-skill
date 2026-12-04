@@ -3,7 +3,7 @@ name: india-data-manager
 description: >-
   Get real NSE data into the toolkit and keep it trustworthy: download daily
   candles for stocks, Nifty/India VIX/sector indices and index ETFs from the
-  internet, import exported candle CSVs (NSE, Groww), validate them (bad
+  internet, import exported candle CSVs (NSE, any broker), validate them (bad
   ticks, gaps, unadjusted splits), keep corporate actions, maintain the NSE
   holiday list, and switch from synthetic to real data. Use when the user
   says "get real data", "load data for INFY", "download Nifty", "import this
@@ -19,7 +19,7 @@ python "${CLAUDE_PLUGIN_ROOT}/scripts/india.py" universe-fetch NIFTY500 NIFTY50 
 python "${CLAUDE_PLUGIN_ROOT}/scripts/india.py" data-fetch --universe NIFTY500
 python "${CLAUDE_PLUGIN_ROOT}/scripts/india.py" data-fetch
 python "${CLAUDE_PLUGIN_ROOT}/scripts/india.py" data-import exports/INFY.csv INFY --source nse-historical
-python "${CLAUDE_PLUGIN_ROOT}/scripts/india.py" data-import groww_infy.csv INFY --source groww-mcp --out data/real
+python "${CLAUDE_PLUGIN_ROOT}/scripts/india.py" data-import kite_infy.csv INFY --source kite-mcp --out data/real
 python "${CLAUDE_PLUGIN_ROOT}/scripts/india.py" scan --data-dir data/real
 python "${CLAUDE_PLUGIN_ROOT}/scripts/india.py" market-check
 ```
@@ -39,7 +39,7 @@ python "${CLAUDE_PLUGIN_ROOT}/scripts/india.py" market-check
    2026-11-01: NSE, INR, IST, split-adjusted, dividends not adjusted).
    Free, UNOFFICIAL, end-of-day, personal research only. Say this whenever
    its data is used. Re-run after 18:00 IST for the day's close.
-2. Groww connector (read-only chart tools) once its tools are listed.
+2. Your broker's connector (read-only chart tools, e.g. Kite `get_historical_data`) once its tools are listed.
 3. `data-import` for files the user downloaded from nseindia.com by hand.
    NSE's site refuses scripts; never try to get around that.
 
@@ -51,8 +51,8 @@ python "${CLAUDE_PLUGIN_ROOT}/scripts/india.py" market-check
   contain them. Report every removal and warning.
 - >25% one-day moves are warnings (real crash days happen; unadjusted
   splits too). Check the corporate actions before trusting them.
-- With the Groww connector: list its tools first, use a read-only chart
-  tool, save rows to CSV, then `data-import ... --source groww-mcp`.
+- With a broker connector: list its tools first, use a read-only chart
+  tool, save rows to CSV, then `data-import ... --source kite-mcp`.
 - Holidays: fill `config/nse_holidays.yaml` only from the official NSE list.
   NSE's page cannot be read by scripts, so ask the user to open
   nseindia.com → Resources → Exchange communication → Holidays and paste the

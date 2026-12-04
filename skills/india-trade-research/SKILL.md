@@ -3,7 +3,7 @@ name: india-trade-research
 description: >-
   Analyse one NSE stock with a deterministic strategy (ma_trend_pullback,
   donchian_trend, trend_template or rsi2_reversion) and backtest it on that
-  stock with Indian (Groww) charges. Use when the user says "analyse
+  stock with your broker's Indian charges. Use when the user says "analyse
   SYMBOL", "should this setup work", "backtest SYMBOL", "how did this
   strategy do on X", or asks for entry/stop/target levels. Returns TRADE or
   NO_TRADE with reasons for and against.

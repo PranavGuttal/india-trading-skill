@@ -15,18 +15,18 @@ risk status, and saves `reports/daily/YYYY-MM-DD.md`. Run it after 18:00 IST.
 ## Manual paper routine (≈10 minutes)
 1. `status` — confirm PAPER, limits, session.
 2. `scan` / `screen` — what is setting up (read-only).
-3. For a TRADE candidate: read its current price (Groww app or connector),
+3. For a TRADE candidate: read its current price (your broker's app or connector),
    then `paper start SYMBOL --price <p> --price-source groww-app`.
 4. Read the ticket. Type `yes` only if you agree with this exact order.
 5. Later: `paper close SYMBOL --price <p>` when stop/target/time hits.
 6. `journal --limit 30` and `paper status`; weekly `journal --export`.
 
 ## Paper autopilot
-- One tick with prices you (or Claude, via the Groww connector, read-only)
+- One tick with prices you (or Claude, via a broker connector, read-only)
   read: `autopilot --prices INFY=1520.5,TCS=3901 --price-source groww-mcp`.
 - Without `--prices` it is a replay tick at the last CSV close (not live).
 - In Claude: ask it to run the autopilot every 15–30 min during NSE hours
-  (`/loop`); the skill tells it to list Groww tools first and use read-only
+  (`/loop`); the skill tells it to list the broker's tools first and use read-only
   ones. It runs only while your computer and Claude are running.
 - Weekly: `review`, and hand the numbers to the `india-strategy-critic` agent.
 - Before trusting any of it: `replay` and `backtest` on REAL data.

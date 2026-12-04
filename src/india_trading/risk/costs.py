@@ -1,4 +1,4 @@
-"""Deterministic estimate of Indian cash-equity charges (Groww schedule by default).
+"""Deterministic estimate of Indian cash-equity charges (your broker's schedule, see brokers/presets.py).
 
 These are ESTIMATES from a configurable schedule. Contract notes are the
 source of truth; reconcile after every real trade.
@@ -30,10 +30,11 @@ class ChargeBreakdown:
         )
 
 
-def _brokerage(value: float, s: ChargeSchedule) -> float:
+def _brokerage(value: float, s: ChargeSchedule, product: str = "delivery") -> float:
     if value <= 0:
         return 0.0
-    return max(s.brokerage_min_inr, min(s.brokerage_cap_inr, value * s.brokerage_pct))
+    pct, cap, low = s.brokerage_terms(product)
+    return max(low, min(cap, value * pct))
 
 
 def estimate_charges(
@@ -44,7 +45,7 @@ def estimate_charges(
 ) -> ChargeBreakdown:
     if value < 0:
         raise ValueError("order value cannot be negative")
-    brok = _brokerage(value, s)
+    brok = _brokerage(value, s, product)
     if product == "delivery":
         stt = value * s.stt_delivery_pct
         stamp = value * s.stamp_delivery_buy_pct if side == "BUY" else 0.0

@@ -4,9 +4,9 @@ Order of locks (all must pass, each fails closed):
   1. every live switch (trading_mode=live, live_trading_enabled, LIVE_TRADING_ACK phrase)
   2. kill switch off (checked again inside the risk manager)
   3. graduation passed on the forward paper account (entries only; exits only reduce risk)
-  4. full analysis + RiskManager with a cash figure read from Groww
+  4. full analysis + RiskManager with a cash figure read from your broker
 The desk never sends an order. Claude sends exactly the approved ticket via
-the Groww connector, and the guard hook checks it against this ledger.
+your broker's connector, and the guard hook checks it against this ledger.
 """
 from __future__ import annotations
 
@@ -16,7 +16,7 @@ from pathlib import Path
 from typing import Optional
 
 from ..analysis.market_gate import market_ok
-from ..brokers.groww_adapter import GrowwAdapter
+from ..brokers.connector_adapter import ConnectorAdapter
 from ..brokers.paper_broker import PaperBroker
 from ..config import Settings
 from ..execution.manual_ticket import render_ticket
@@ -77,8 +77,8 @@ class LiveDesk:
             self.journal.record("RISK_BLOCKED", "live", "live locked: " + "; ".join(locks)[:400], symbol=sym)
             return DeskResult(False, "LIVE LOCKED", reasons=locks)
 
-        # GrowwAdapter refuses every call; it only makes the journal record this analysis as mode=live.
-        sup = Supervisor(self.s, GrowwAdapter(), self.journal, self.calendar)
+        # ConnectorAdapter refuses every call; it only makes the journal record this analysis as mode=live.
+        sup = Supervisor(self.s, ConnectorAdapter(), self.journal, self.calendar)
         st = sup.analyze(sym, self.data_dir / f"{sym}.csv", now.date())
         if st.step == Step.HALTED or st.proposal is None:
             return DeskResult(False, "HALTED", reasons=[st.halted_reason])
@@ -107,7 +107,7 @@ class LiveDesk:
         now = now or datetime.now(IST)
         sym = symbol.upper()
         if not self.s.live_requested:
-            return DeskResult(False, "LIVE LOCKED", reasons=["live switches are off; sell it yourself in the Groww app"])
+            return DeskResult(False, "LIVE LOCKED", reasons=[f"live switches are off; sell it yourself in the {self.s.broker_label} app"])
         pos = self.ledger.positions().get(sym)
         if pos is None:
             return DeskResult(False, "NO POSITION", reasons=[f"the live ledger holds no {sym}"])
@@ -115,7 +115,7 @@ class LiveDesk:
                              product=self.s.product, trade_date=str(now.date()),
                              proposal_ref=f"live-exit:{reason}:{now.isoformat()}")
         t = self.ledger.prepare(intent, "EXIT", now)
-        text = (f"=== LIVE EXIT TICKET [REAL MONEY via Groww] ===\nSELL {intent.qty} x {sym} (NSE)  LIMIT ₹{intent.limit_price:.2f}"
+        text = (f"=== LIVE EXIT TICKET [REAL MONEY via {self.s.broker_label}] ===\nSELL {intent.qty} x {sym} (NSE)  LIMIT ₹{intent.limit_price:.2f}"
                 f"  product={intent.product}\nReason: {reason}; price ₹{price} from {price_source} at {now:%H:%M:%S} IST\n"
                 f"intent_id {t['intent_id']}")
         self.journal.record("TICKET", "live", text[:500], symbol=sym, intent_id=t["intent_id"])

@@ -32,5 +32,5 @@ python "${CLAUDE_PLUGIN_ROOT}/scripts/india.py" journal --limit 50
 There is no live order path in this project. Before even considering one,
 all must hold: weeks of paper trading on REAL data, ≥30 closed trades,
 positive after charges in both the paper review and the backtest's
-out-of-sample period, and the Groww connector's tools inspected and
+out-of-sample period, and the broker connector's tools inspected and
 documented. If any is missing, the answer is no, and say which.

@@ -1,6 +1,6 @@
 """Simulated broker with SQLite persistence.
 
-Nothing here talks to Groww or any exchange. Every order and fill it creates
+Nothing here talks to any broker or exchange. Every order and fill it creates
 is marked mode='paper'. State survives restarts, and orders are keyed by the
 intent id so the same intent can never create two orders.
 """
@@ -223,7 +223,7 @@ class PaperBroker(BrokerAdapter):
                 status, msg, fill_qty, price = OrderStatus.REJECTED, "insufficient paper cash", 0, None
             else:
                 status = OrderStatus.FILLED if fill_qty == intent.qty else OrderStatus.PARTIALLY_FILLED
-                msg = "simulated fill (NOT a real Groww execution)"
+                msg = "simulated fill (NOT a real broker execution)"
                 self._apply_fill(intent, fill_qty, price, ch)
         now = self.clock().isoformat()
         with self._conn() as c:

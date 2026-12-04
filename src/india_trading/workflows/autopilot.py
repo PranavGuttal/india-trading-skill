@@ -28,6 +28,7 @@ from ..analysis.breadth import compute as compute_breadth
 from ..analysis.market_gate import market_ok
 from ..brokers.base import BrokerAdapter
 from ..config import Settings
+from ..horizons import INTRADAY_SQUARE_OFF
 from ..execution.executor import ExecutionRefused
 from ..indicators.core import add_indicators
 from ..journal.store import Journal
@@ -35,7 +36,7 @@ from ..market_data.calendar import IST, NSECalendar
 from ..market_data.csv_source import DataError, load_csv
 from ..models import OrderIntent, Quote, Side
 from ..risk.manager import KillSwitch
-from ..strategies import get as get_strategy
+from ..strategies import for_settings as strategy_for
 from ..strategies.base import ExitPolicy, Strategy, close_rule_exit, effective_stop
 from .supervisor import Step, Supervisor
 
@@ -88,7 +89,7 @@ class AutoPilot:
             raise ExecutionRefused("autopilot is paper-only; it refuses live broker adapters")
         self.s, self.broker, self.journal, self.calendar = settings, broker, journal, calendar
         self.data_dir = Path(data_dir)
-        self.strategy = strategy or get_strategy(settings.strategy)
+        self.strategy = strategy or strategy_for(settings)
         pol = self.strategy.exit
         self.policy = pol if max_hold_days is None else ExitPolicy(**{**pol.__dict__, "max_hold_days": max_hold_days})
         self.max_hold_days = self.policy.max_hold_days
@@ -189,6 +190,9 @@ class AutoPilot:
             held = int(np.busday_count(pos.opened_at.astimezone(IST).date(), today))
             px, why = policy_exit(bar, stop, pos.target or float("inf"), held, self.policy,
                                   close_rule_exit(self.policy, row))
+            if px is None and self.s.product == "intraday" and (
+                    held > 0 or now.astimezone(IST).time() >= INTRADAY_SQUARE_OFF):
+                px, why = bar[3], "intraday square-off"
             if px is not None:
                 rep.exits.append(self._sell(pos, q, px, why, today, now))
 

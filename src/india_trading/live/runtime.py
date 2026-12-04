@@ -1,6 +1,6 @@
 """Can Claude safely SEND a live order from where this command is running?
 
-The guard hook is the code-level gate on Groww order tools, and hooks only run
+The guard hook is the code-level gate on broker order tools, and hooks only run
 in Claude Code. In the Claude desktop/web app, skills run in a temporary cloud
 sandbox (no state, no hook), so a "send via Claude" approval there would have
 no gate at all. This module checks, without trusting anything the model says:

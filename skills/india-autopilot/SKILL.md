@@ -5,7 +5,7 @@ description: >-
   watchlist with any signal strategy (capital floor first, then exits with
   trailing stops, then auto-approved paper entries through the risk
   manager), a day-by-day replay over past data, or a scheduled market-hours
-  loop using read-only Groww prices. Use when the user says "run the
+  loop using read-only broker prices (Groww, Zerodha Kite, ...). Use when the user says "run the
   autopilot", "trade on your own (paper)", "don't ask me, just trade
   (paper)", "simulate how it would have traded", "replay last year", or
   "run every 15 minutes". Never places real orders.
@@ -22,7 +22,7 @@ Always say "paper" or "simulated" when reporting what it did.
 ```bash
 python "${CLAUDE_PLUGIN_ROOT}/scripts/india.py" autopilot
 python "${CLAUDE_PLUGIN_ROOT}/scripts/india.py" autopilot --strategy donchian_trend
-python "${CLAUDE_PLUGIN_ROOT}/scripts/india.py" autopilot --prices INFY=1520.5,TCS=3901 --price-source groww-mcp
+python "${CLAUDE_PLUGIN_ROOT}/scripts/india.py" autopilot --prices INFY=1520.5,TCS=3901 --price-source kite-mcp
 python "${CLAUDE_PLUGIN_ROOT}/scripts/india.py" replay
 python "${CLAUDE_PLUGIN_ROOT}/scripts/india.py" replay --strategy trend_template --start 2024-01-01 --capital 20000 --risk 200
 python "${CLAUDE_PLUGIN_ROOT}/scripts/india.py" exit-plan
@@ -43,14 +43,14 @@ monthly ETF/basket strategies run through india-allocation instead.
 3. Market gate (default): no new entries while Nifty 50 is below its
    200-day average or its data is stale; then entries through the risk manager.
 
-## One live-price paper tick with Groww (connector enabled)
+## One live-price paper tick with a broker connector
 
-1. LIST the Groww tools in this chat; read their schemas. Never guess names.
+1. LIST the broker connector's tools in this chat; read their schemas. Never guess names.
    Use only read-only tools (quotes/LTP, holdings, positions, charts).
    Never call a tool that places, modifies or cancels an order.
 2. Read the current price of every watchlist symbol and every open paper
    position (`paper status`). Note the time read.
-3. Run `autopilot --prices SYM=PX,... --price-source groww-mcp`.
+3. Run `autopilot --prices SYM=PX,... --price-source kite-mcp` (or groww-mcp, broker-app).
 4. Report exits, entries, blocks with reasons, trailing-stop changes and
    the price time.
 
@@ -59,6 +59,14 @@ monthly ETF/basket strategies run through india-allocation instead.
 Use `/loop` during NSE hours, 09:15-15:30 IST Mon-Fri, e.g. every 15-30
 minutes, repeating the tick above. Stop when the user says so, when the kill
 switch is on, or outside market hours. Claude and the computer must be on.
+
+## Holding style
+
+The autopilot follows `horizon` (see `profile`): the longest hold is capped
+(swing 20 trading days, positional 120, long-term 500). With
+`horizon: intraday` it buys with the intraday product, takes no new entry
+after 14:45 IST and sells every position from 15:10 IST ("intraday
+square-off"). Intraday is UNTESTED: say so.
 
 ## Reporting results honestly
 

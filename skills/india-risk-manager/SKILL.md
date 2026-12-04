@@ -33,7 +33,7 @@ holding · max positions · max trades/day · daily/weekly/monthly loss reached
 budget/order cap/risk after charges · reward:risk < 1.5 · reward < 2×
 round-trip charges · risk over the remaining loss allowance · **capital
 floor** · **market gate** (Nifty 50 below its 200-day average, or its data
-missing/stale) · duplicate intent.
+missing/stale) · intraday entry after 14:45 IST · duplicate intent.
 
 ## Budget (`budget`, `budget set N`)
 
@@ -59,7 +59,8 @@ evidence bar (30+ closed trades, positive after charges).
 
 ## Say this honestly
 
-- The budget is enforced by this app only. Groww does not ring-fence it:
+- The budget is enforced by this app only. Your broker does not ring-fence it:
   anything else in the account is reachable with the same login.
-- Charges come from settings (Groww pricing copied on 2026-10-30); the
+- Charges come from the broker preset in settings (`profile`; copied from the
+  broker's official page on 2026-12-04, docs/BROKERS.md); the
   contract note is the source of truth.

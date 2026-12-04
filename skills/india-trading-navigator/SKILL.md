@@ -1,10 +1,10 @@
 ---
 name: india-trading-navigator
 description: >-
-  Map an Indian stock-market (NSE, Groww) request to the right india-* skill
+  Map an Indian stock-market (NSE; Groww, Zerodha or any broker) request to the right india-* skill
   and command, run first-time setup, and explain what the toolkit can and
   cannot do. Use when the user asks "what can you do", "how do I start",
-  "help me trade on NSE/Groww", "set this up", "which command", or the
+  "help me trade on NSE/Groww/Zerodha", "set this up", "which command", or the
   request does not clearly match one skill.
 ---
 
@@ -41,6 +41,7 @@ packages into the plugin's own `.venv`, then run `doctor` and do what it lists.
 | Dividends, splits, results | india-corporate-actions | `actions` |
 | News, SEBI circulars, results, FII/DII flows, scenarios | india-news-research | agents |
 | Price / setup alerts | india-alerts | `alerts` |
+| Which broker / holding style, charges by broker | india-setup, india-cost-calculator | `profile`, `profile set`, `costs --broker` |
 | Why blocked, kill switch, capital floor, invest more or less | india-risk-manager | `risk-status`, `kill-switch`, `budget`, `budget set N` |
 | One paper trade with approval | india-paper-trading | `paper start/close/status` |
 | Trade on its own (paper), replay | india-autopilot | `autopilot`, `replay` |
@@ -56,7 +57,7 @@ packages into the plugin's own `.venv`, then run `doctor` and do what it lists.
 
 - PAPER by default. Real money only through india-live-trading, locked until
   graduation, with the user's explicit yes per order and the guard hook.
-- The Groww connector is read-only everywhere except that guarded order call;
+- Broker connectors are read-only everywhere except that guarded order call;
   list its tools before using any. Never guess tool names.
 - The risk manager's block is final; never suggest loosening limits. The
   capital floor (default 90% of the budget) stops trading before it is

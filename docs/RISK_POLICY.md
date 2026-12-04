@@ -4,6 +4,13 @@ All checks live in `src/india_trading/risk/manager.py` and run in code, with
 no language model in the loop. If any check cannot be evaluated, the order is
 blocked (fail closed).
 
+## Holding style and intraday
+
+`horizon` (intraday | swing | positional | long_term) sets the order product
+and caps the hold at 1 / 20 / 120 / 500 trading days. Intraday adds two
+blocks: no new entry after 14:45 IST, and the paper autopilot sells intraday
+positions from 15:10 IST, before the broker's auto square-off fee.
+
 ## Defaults
 | Setting | Default |
 |---|---|
@@ -43,11 +50,11 @@ those blank unless you want that. Base changes on 30+ closed trades and net
 results after charges (`review`), not on a few wins or losses.
 
 ## What ₹200 means in practice
-The ₹200 is an **application-level** budget. Groww does not isolate it: the
-same login can reach everything else in the account, and nothing in Groww
+The ₹200 is an **application-level** budget. Your broker does not isolate it: the
+same login can reach everything else in the account, and nothing at the broker
 stops a manual order above ₹200.
 
-With Groww's published schedule (copied 2026-10-30), a ₹200 delivery round
+With Groww's published schedule (copied 2026-12-04), a ₹200 delivery round
 trip costs about ₹36 (₹35.85 by `risk/costs.py`): ₹5 minimum brokerage each
 side, the DP charge on the sell, plus 18% GST. That is ~18% of the position.
 Intraday avoids the DP charge but still costs about ₹12 (~6%). Because the per-trade risk limit
@@ -108,16 +115,16 @@ Locked by default. Unlocking requires all of:
   days, positive after charges, real data and live-read prices only. Each
   typed price must fall inside that day's real NSE low–high range (±0.5%),
   and the floors cannot be lowered in settings;
-- the RiskManager, with cash read from Groww;
+- the RiskManager, with cash read from your broker;
 - an explicit per-order yes.
 
 Then the order goes one of two ways:
 - **Claude sends it:** only in Claude Code with the guard hook, within
   5 minutes, and only if the call exactly matches the ticket.
-- **You place it in the Groww app** (`--send-via app`).
+- **You place it in your broker's app** (`--send-via app`).
 
 The live budget is the same `max_experimental_allocation_inr` (your budget;
-₹200 until you change it). There is no unattended live trading. See GROWW_INTEGRATION.md.
+₹200 until you change it). There is no unattended live trading. See BROKERS.md.
 
 What the price check does NOT catch: a price that was inside the day's range
 but not the price at the moment you decided. The journal timestamps help you

@@ -2,7 +2,7 @@
 
 ```
             ┌─────────────── Claude skills (skills/india-*) ───────────────┐
-            │  instructions + CLI entry points; Groww connector READ-ONLY   │
+            │  instructions + CLI entry points; broker connectors READ-ONLY   │
             └───────────────────────────────┬──────────────────────────────┘
                                             │ python scripts/india.py …   
 ┌───────────────────────────────────────────▼───────────────────────────────┐
@@ -16,7 +16,7 @@ calendar      ma_trend         + costs.py)    executor.py    CSV export,
 (IST, NSE)    (TRADE/NO_TRADE)  fails closed  ─────────────   redaction)
                                               │ BrokerAdapter│
                                               ├ PaperBroker  (SQLite, idempotent)
-                                              └ GrowwAdapter (raises Unsupported)
+                                              └ ConnectorAdapter (raises Unsupported)
 Monitor (monitoring/monitor.py): read-only polling, heartbeat, stop file, kill switch.
 AutoPilot (workflows/autopilot.py): exits, optional regime gate, then Supervisor
   entries with automatic PAPER approval; refuses live adapters.

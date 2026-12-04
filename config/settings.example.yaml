@@ -1,11 +1,11 @@
 # Copy to config/settings.yaml and edit. Environment variables override this file.
 # SAFE DEFAULTS: paper mode, live disabled, human approval required.
 
-trading_mode: paper            # paper | live  (live = the locked `live` desk only; see docs/GROWW_INTEGRATION.md)
+trading_mode: paper            # paper | live  (live = the locked `live` desk only; see docs/BROKERS.md)
 live_trading_enabled: false
 require_human_approval: true
 
-# Budget enforced by THIS application only. It does not limit your Groww
+# Budget enforced by THIS application only. It does not limit your broker
 # account: the rest of your balance stays reachable with the same login.
 # Change it any time with `budget set 5000` (or edit here); paper cash and every
 # % limit below follow it. 200 is only the starting value.
@@ -30,7 +30,12 @@ min_price_inr: 20              # skip penny stocks
 max_quote_age_seconds: 120
 max_bar_age_days: 5
 slippage_bps: 10
-product: delivery              # delivery | intraday
+# Your broker: groww | zerodha | upstox | angelone | dhan | other (any other app).
+# Every cost, risk and break-even check uses its published charges (`profile` shows them).
+broker: groww
+# Holding style: intraday | swing | positional | long_term. Sets the order product
+# (intraday vs delivery), the longest hold and the default strategy. `profile` explains.
+horizon: positional
 regime_gate: index             # index = no NEW entries while Nifty 50 < its 200-day average (tested: fewer losses;
                                # blocks if Nifty data is missing/stale) | watchlist (breadth) | off
 # Capital floor: % of the budget that must survive. A new trade is allowed only if
@@ -39,7 +44,7 @@ regime_gate: index             # index = no NEW entries while Nifty 50 < its 200
 capital_floor_pct: 90
 # Signal strategy for analyze/scan/autopilot/live: ma_trend_pullback | donchian_trend |
 # trend_template | rsi2_reversion  (`strategies` lists them; docs/STRATEGY_LAB.md has results)
-strategy: trend_template       # least-losing swing strategy in the lab; none beat buy & hold
+strategy:                      # blank = the horizon's default (positional: trend_template)
 
 allow_short_selling: false     # true is rejected by validation
 allow_derivatives: false       # true is rejected by validation
@@ -51,22 +56,8 @@ etf_dir: data/etf              # NIFTYBEES etc. (`data-fetch --etf`)
 state_dir: state
 watchlist: [SYNTH_TREND, SYNTH_CHOP, SYNTH_LARGE]
 
-# Charges: copied from https://groww.in/pricing on 2026-10-30. Re-verify and
-# update as_of before trusting them. Contract notes are the source of truth.
-charges:
-  source: https://groww.in/pricing
-  as_of: "2026-10-30"
-  brokerage_pct: 0.001
-  brokerage_cap_inr: 20
-  brokerage_min_inr: 5
-  stt_delivery_pct: 0.001
-  stt_intraday_sell_pct: 0.00025
-  stamp_delivery_buy_pct: 0.00015
-  stamp_intraday_buy_pct: 0.00003
-  exchange_txn_pct_nse: 0.0000297
-  sebi_turnover_pct: 0.000001
-  ipft_pct_nse: 0.000001
-  gst_pct: 0.18
-  dp_charge_depository_inr: 3.5
-  dp_charge_broker_inr: 16.5
-  dp_broker_waiver_below_inr: 100
+# Charges come from your broker's preset (copied from its official pricing page;
+# `profile` shows the source and date). Override single values only if your
+# contract notes differ, e.g.:
+# charges:
+#   dp_charge_broker_inr: 16.5

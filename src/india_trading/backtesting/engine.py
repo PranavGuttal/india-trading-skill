@@ -193,7 +193,8 @@ def run_backtest(
             if prop.decision != "TRADE":
                 continue
             signals += 1
-            as_of = datetime.combine(d.date(), time(15, 30), tzinfo=IST)
+            # intraday: a decision for the next session's open, so it is not "too late" for the entry cutoff
+            as_of = datetime.combine(d.date(), time(9, 15) if settings.product == "intraday" else time(15, 30), tzinfo=IST)
             quote = Quote(symbol=symbol, price=float(row["close"]), timestamp=as_of, source="backtest-close")
             history = pnl_history_stats(((tr.exit_date, tr.pnl_net) for tr in trades), str(d.date()))
             acct = AccountState(cash_available=cash, open_positions=0, pending_orders=0,
